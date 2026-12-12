@@ -20,14 +20,14 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Extract StoreSync 3.2.1 source
+      - name: Extract StoreSync 3.2.3 source
         run: |
-          ZIP_FILE="StoreSync_3.2.1_Source.zip"
+          ZIP_FILE="StoreSync_3.2.3_Source.zip"
           test -f "$ZIP_FILE" || { echo "ERROR: $ZIP_FILE not found"; exit 1; }
           mkdir -p app-source
           unzip -q "$ZIP_FILE" -d app-source
           test -f app-source/app/build.gradle.kts
-          grep -q 'versionName = "3.2.1"' app-source/app/build.gradle.kts
+          grep -q 'versionName = "3.2.3"' app-source/app/build.gradle.kts
       - name: Configure Supabase publishable key
         env:
           SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
@@ -55,7 +55,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: StoreSync-3.2.1-APK
+          name: StoreSync-3.2.3-APK
           path: app-source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           
