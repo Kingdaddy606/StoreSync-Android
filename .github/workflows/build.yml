@@ -20,17 +20,19 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Extract StoreSync project
+      - name: Extract StoreSync 3.2.1 source
         run: |
-          ZIP_FILE="StoreSync_3.2.0_Corrective_Source.zip"
-          test -f "$ZIP_FILE" || { echo "ERROR: $ZIP_FILE not found in repository root"; exit 1; }
+          ZIP_FILE="StoreSync_3.2.1_Source.zip"
+          test -f "$ZIP_FILE" || { echo "ERROR: $ZIP_FILE not found"; exit 1; }
           mkdir -p app-source
           unzip -q "$ZIP_FILE" -d app-source
+          test -f app-source/app/build.gradle.kts
+          grep -q 'versionName = "3.2.1"' app-source/app/build.gradle.kts
       - name: Configure Supabase publishable key
         env:
           SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          python3 - <<'PY'
+          python3 - <<'PYKEY'
           import os
           from pathlib import Path
           key = os.environ.get("SUPABASE_KEY", "")
@@ -45,8 +47,7 @@ jobs:
           if placeholder not in content:
               raise SystemExit("Supabase key placeholder not found")
           path.write_text(content.replace(placeholder, key))
-          print("Supabase key configured")
-          PY
+          PYKEY
       - name: Build StoreSync debug APK
         run: |
           cd app-source
@@ -54,6 +55,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: StoreSync-3.2.0-Corrective-APK
-          path: app-source/**/build/outputs/apk/debug/*.apk
+          name: StoreSync-3.2.1-APK
+          path: app-source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          
