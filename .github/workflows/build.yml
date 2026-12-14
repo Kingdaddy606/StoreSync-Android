@@ -1,61 +1,94 @@
-name: Build StoreSync APK
+name: Build StoreSync Forge APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
+    paths:
+      - 'StoreSync_Forge_2026-12-14.zip'
+      - '.github/workflows/storesync-forge-build.yml'
+
+permissions:
+  contents: read
 
 jobs:
   build:
+    name: Compile Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+
     steps:
-      - name: Checkout repository
+      - name: Check out repository
         uses: actions/checkout@v4
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
+
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
-      - name: Extract StoreSync 3.2.3 source
+          gradle-version: '8.9'
+
+      - name: Extract StoreSync source
+        shell: bash
         run: |
-          ZIP_FILE="StoreSync_3.2.3_Source.zip"
-          test -f "$ZIP_FILE" || { echo "ERROR: $ZIP_FILE not found"; exit 1; }
+          set -euo pipefail
+          ZIP_FILE='StoreSync_Forge_2026-12-14.zip'
+          test -f "$ZIP_FILE" || { echo "ERROR: $ZIP_FILE is missing from the repository root."; exit 1; }
           mkdir -p app-source
           unzip -q "$ZIP_FILE" -d app-source
-          test -f app-source/app/build.gradle.kts
-          grep -q 'versionName = "3.2.3"' app-source/app/build.gradle.kts
+          test -f app-source/settings.gradle.kts || { echo 'ERROR: Android project files were not found at the ZIP root.'; exit 1; }
+          test -f app-source/app/build.gradle.kts || { echo 'ERROR: app/build.gradle.kts is missing.'; exit 1; }
+
       - name: Configure Supabase publishable key
         env:
           SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        shell: bash
         run: |
-          python3 - <<'PYKEY'
+          set -euo pipefail
+          python3 - <<'PY'
           import os
           from pathlib import Path
-          key = os.environ.get("SUPABASE_KEY", "")
+
+          key = os.environ.get('SUPABASE_KEY', '').strip()
           if not key:
-              raise SystemExit("SUPABASE_PUBLISHABLE_KEY secret is missing")
-          matches = list(Path("app-source").rglob("AppConfig.kt"))
+              raise SystemExit('ERROR: Add SUPABASE_PUBLISHABLE_KEY under Repository Settings > Secrets and variables > Actions.')
+
+          matches = list(Path('app-source').rglob('AppConfig.kt'))
           if len(matches) != 1:
-              raise SystemExit(f"Expected one AppConfig.kt; found {len(matches)}")
+              raise SystemExit(f'ERROR: Expected exactly one AppConfig.kt; found {len(matches)}.')
+
           path = matches[0]
-          content = path.read_text()
-          placeholder = "PASTE_YOUR_SB_PUBLISHABLE_KEY_HERE"
-          if placeholder not in content:
-              raise SystemExit("Supabase key placeholder not found")
-          path.write_text(content.replace(placeholder, key))
-          PYKEY
-      - name: Build StoreSync debug APK
+          source = path.read_text(encoding='utf-8')
+          placeholder = 'PASTE_YOUR_SB_PUBLISHABLE_KEY_HERE'
+          if placeholder not in source:
+              raise SystemExit('ERROR: Supabase publishable-key placeholder was not found in AppConfig.kt.')
+
+          path.write_text(source.replace(placeholder, key), encoding='utf-8')
+          print('Supabase publishable key configured.')
+          PY
+
+      - name: Build debug APK
+        shell: bash
         run: |
+          set -euo pipefail
           cd app-source
-          gradle --no-daemon assembleDebug
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew --no-daemon assembleDebug
+          else
+            gradle --no-daemon assembleDebug
+          fi
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: StoreSync-3.2.3-APK
-          path: app-source/app/build/outputs/apk/debug/*.apk
+          name: StoreSync-Forge-Debug-APK
+          path: app-source/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 14
           
