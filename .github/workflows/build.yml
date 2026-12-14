@@ -1,10 +1,10 @@
-name: Build StoreSync Forge Plus APK
+name: Build StoreSync Category Hub APK
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'StoreSync_Forge_Plus_2026-12-14.zip'
+      - 'StoreSync_CategoryHub_2026-12-14.zip'
       - '.github/workflows/storesync-forge-plus-build.yml'
 
 jobs:
@@ -35,9 +35,9 @@ jobs:
 
       - name: Extract StoreSync source
         run: |
-          test -f StoreSync_Forge_Plus_2026-12-14.zip
+          test -f StoreSync_CategoryHub_2026-12-14.zip
           mkdir -p source
-          unzip -q StoreSync_Forge_Plus_2026-12-14.zip -d source
+          unzip -q StoreSync_CategoryHub_2026-12-14.zip -d source
 
       - name: Inject Supabase publishable key
         env:
@@ -60,7 +60,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: StoreSync-Forge-Plus-Debug-APK
+          name: StoreSync-CategoryHub-Debug-APK
           path: source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           
