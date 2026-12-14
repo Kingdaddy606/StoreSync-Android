@@ -1,11 +1,11 @@
-name: Build StoreSync Category Hub APK
+name: Build StoreSync 3.2.1 Corrected Catalogue Layout
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'StoreSync_CategoryHub_FixedWorkflow_2026-12-14.zip'
-      - '.github/workflows/storesync-category-hub-build.yml'
+      - 'StoreSync_3.2.1_CollapsibleCalculator_2026-12-14.zip'
+      - '.github/workflows/storesync-3-2-1-build.yml'
 
 permissions:
   contents: read
@@ -23,9 +23,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # GitHub-hosted Ubuntu runners already include Android command-line tools.
-      # Do not use android-actions/setup-android here: its default package list
-      # requests the obsolete SDK package named "tools".
       - name: Configure Android SDK
         run: |
           test -n "$ANDROID_HOME"
@@ -43,9 +40,9 @@ jobs:
 
       - name: Extract StoreSync source
         run: |
-          test -f StoreSync_CategoryHub_FixedWorkflow_2026-12-14.zip
+          test -f StoreSync_3.2.1_CollapsibleCalculator_2026-12-14.zip
           mkdir -p source
-          unzip -q StoreSync_CategoryHub_FixedWorkflow_2026-12-14.zip -d source
+          unzip -q StoreSync_3.2.1_CollapsibleCalculator_2026-12-14.zip -d source
           test -f source/app/build.gradle.kts
 
       - name: Inject Supabase publishable key
@@ -71,7 +68,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: StoreSync-CategoryHub-Debug-APK
+          name: StoreSync-3.2.1-Debug-APK
           path: source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           
