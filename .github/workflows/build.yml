@@ -1,11 +1,11 @@
-name: Build StoreSync 3.2.1 Corrected Catalogue Layout
+name: Build StoreSync 3.4.1 Approved Logo
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'StoreSync_3.2.1_CollapsibleCalculator_2026-12-14.zip'
-      - '.github/workflows/storesync-3-2-1-build.yml'
+      - 'StoreSync_3.4.1_ApprovedLogo_UniformSplash_2026-12-14.zip'
+      - '.github/workflows/storesync-3-4-1-build.yml'
 
 permissions:
   contents: read
@@ -16,59 +16,49 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Configure Android SDK
         run: |
           test -n "$ANDROID_HOME"
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
-
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
       - name: Extract StoreSync source
         run: |
-          test -f StoreSync_3.2.1_CollapsibleCalculator_2026-12-14.zip
+          test -f StoreSync_3.4.1_ApprovedLogo_UniformSplash_2026-12-14.zip
           mkdir -p source
-          unzip -q StoreSync_3.2.1_CollapsibleCalculator_2026-12-14.zip -d source
+          unzip -q StoreSync_3.4.1_ApprovedLogo_UniformSplash_2026-12-14.zip -d source
           test -f source/app/build.gradle.kts
-
       - name: Inject Supabase publishable key
         env:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo 'Missing SUPABASE_PUBLISHABLE_KEY repository secret'; exit 1; }
-          python3 - <<'PY'
+          python3 - <<'PYCODE'
           import os
           from pathlib import Path
-          p = Path('source/app/src/main/java/com/storesync/app/AppConfig.kt')
-          s = p.read_text()
-          marker = 'PASTE_YOUR_SB_PUBLISHABLE_KEY_HERE'
-          if marker not in s:
-              raise SystemExit('Expected Supabase key placeholder not found in AppConfig.kt')
+          p=Path('source/app/src/main/java/com/storesync/app/AppConfig.kt')
+          s=p.read_text()
+          marker='PASTE_YOUR_SB_PUBLISHABLE_KEY_HERE'
+          if marker not in s: raise SystemExit('Supabase key placeholder not found')
           p.write_text(s.replace(marker, os.environ['SUPABASE_PUBLISHABLE_KEY']))
-          PY
-
+          PYCODE
       - name: Build debug APK
         working-directory: source
         run: gradle --no-daemon assembleDebug
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: StoreSync-3.2.1-Debug-APK
+          name: StoreSync-3.4.1-Debug-APK
           path: source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           
