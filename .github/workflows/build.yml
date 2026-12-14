@@ -4,8 +4,11 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'StoreSync_CategoryHub_2026-12-14.zip'
-      - '.github/workflows/storesync-forge-plus-build.yml'
+      - 'StoreSync_CategoryHub_FixedWorkflow_2026-12-14.zip'
+      - '.github/workflows/storesync-category-hub-build.yml'
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -20,13 +23,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android 35 SDK components
+      # GitHub-hosted Ubuntu runners already include Android command-line tools.
+      # Do not use android-actions/setup-android here: its default package list
+      # requests the obsolete SDK package named "tools".
+      - name: Configure Android SDK
         run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          test -n "$ANDROID_HOME"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -35,9 +43,10 @@ jobs:
 
       - name: Extract StoreSync source
         run: |
-          test -f StoreSync_CategoryHub_2026-12-14.zip
+          test -f StoreSync_CategoryHub_FixedWorkflow_2026-12-14.zip
           mkdir -p source
-          unzip -q StoreSync_CategoryHub_2026-12-14.zip -d source
+          unzip -q StoreSync_CategoryHub_FixedWorkflow_2026-12-14.zip -d source
+          test -f source/app/build.gradle.kts
 
       - name: Inject Supabase publishable key
         env:
@@ -49,8 +58,10 @@ jobs:
           from pathlib import Path
           p = Path('source/app/src/main/java/com/storesync/app/AppConfig.kt')
           s = p.read_text()
-          s = s.replace('PASTE_YOUR_SB_PUBLISHABLE_KEY_HERE', os.environ['SUPABASE_PUBLISHABLE_KEY'])
-          p.write_text(s)
+          marker = 'PASTE_YOUR_SB_PUBLISHABLE_KEY_HERE'
+          if marker not in s:
+              raise SystemExit('Expected Supabase key placeholder not found in AppConfig.kt')
+          p.write_text(s.replace(marker, os.environ['SUPABASE_PUBLISHABLE_KEY']))
           PY
 
       - name: Build debug APK
