@@ -1,11 +1,11 @@
-name: Build StoreSync 3.5.2 Backup Voice Search
+name: Build StoreSync 3.5.3 Backup Voice Search
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'StoreSync_3.5.2_Backup_Restore_Voice_Search.zip'
-      - '.github/workflows/storesync-3-5-2-build.yml'
+      - 'StoreSync_3.5.3_Coroutine_Fix.zip'
+      - '.github/workflows/storesync-3-5-3-build.yml'
 
 permissions:
   contents: read
@@ -34,9 +34,9 @@ jobs:
           gradle-version: '8.9'
       - name: Extract StoreSync source
         run: |
-          test -f StoreSync_3.5.2_Backup_Restore_Voice_Search.zip
+          test -f StoreSync_3.5.3_Coroutine_Fix.zip
           mkdir -p source
-          unzip -q StoreSync_3.5.2_Backup_Restore_Voice_Search.zip -d source
+          unzip -q StoreSync_3.5.3_Coroutine_Fix.zip -d source
           test -f source/app/build.gradle.kts
       - name: Inject Supabase publishable key
         env:
@@ -58,7 +58,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: StoreSync-3.5.2-Debug-APK
+          name: StoreSync-3.5.3-Debug-APK
           path: source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           
