@@ -1,64 +1,55 @@
-name: Build StoreSync 3.5.5 Premium UI and Notifications
+
+name: Deploy StoreSync Web to GitHub Pages
 
 on:
-  workflow_dispatch:
   push:
+    branches: [main]
     paths:
-      - 'StoreSync_3.5.5_Premium_UI_Notifications.zip'
-      - '.github/workflows/storesync-3-5-5-build.yml'
+      - "StoreSync_Web_UPLOAD.zip"
+      - ".github/workflows/deploy-storesync-web.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      - name: Checkout
         uses: actions/checkout@v4
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Configure Android SDK
-        run: |
-          test -n "$ANDROID_HOME"
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
-      - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-      - name: Extract StoreSync source
-        run: |
-          test -f StoreSync_3.5.5_Premium_UI_Notifications.zip
-          mkdir -p source
-          unzip -q StoreSync_3.5.5_Premium_UI_Notifications.zip -d source
-          test -f source/app/build.gradle.kts
-      - name: Inject Supabase publishable key
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Generate config
         env:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo 'Missing SUPABASE_PUBLISHABLE_KEY repository secret'; exit 1; }
-          python3 - <<'PYCODE'
-          import os
-          from pathlib import Path
-          p=Path('source/app/src/main/java/com/storesync/app/AppConfig.kt')
-          s=p.read_text()
-          marker='PASTE_YOUR_SB_PUBLISHABLE_KEY_HERE'
-          if marker not in s: raise SystemExit('Supabase key placeholder not found')
-          p.write_text(s.replace(marker, os.environ['SUPABASE_PUBLISHABLE_KEY']))
-          PYCODE
-      - name: Build debug APK
-        working-directory: source
-        run: gradle --no-daemon assembleDebug
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+          test -n "$SUPABASE_PUBLISHABLE_KEY"
+          mkdir -p _site
+          unzip -o StoreSync_Web_UPLOAD.zip -d _site
+          node -e "
+          const fs = require('fs');
+          fs.writeFileSync('_site/config.js',
+          'window.STORESYNC_CONFIG = ' + JSON.stringify({
+            SUPABASE_URL: 'https://xqdmphoauocapyiuhdct.supabase.co',
+            SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_PUBLISHABLE_KEY,
+            STORAGE_BUCKET: 'product-images'
+          }) + ';');
+          "
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
         with:
-          name: StoreSync-3.5.5-Debug-APK
-          path: source/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          
+          path: _site
+
+      - name: Deploy
+        uses: actions/deploy-pages@v4
+        
